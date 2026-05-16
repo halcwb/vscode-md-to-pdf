@@ -115,15 +115,56 @@ function addTaskListPlugin(md: MarkdownIt): void {
 }
 
 /**
- * Convert relative image paths to absolute file:// URLs
+ * Convert an <img> src value to an absolute file:// URL.
+ * Handles Windows backslashes, '#' in filenames, URL-encoded segments,
+ * already-file: URLs, and absolute/relative paths. Remote URLs (http/https)
+ * and data: URIs pass through unchanged.
+ */
+function toFileUrl(src: string, basePath: string): string {
+  let href = decodeURIComponent(src)
+    .replace(/("|')/g, '')
+    .replace(/\\/g, '/')
+    .replace(/#/g, '%23');
+
+  let protocol: string | null = null;
+  try {
+    protocol = new URL(href).protocol;
+  } catch {
+    // not a valid absolute URL — treat as path
+  }
+
+  if (protocol === 'http:' || protocol === 'https:' || protocol === 'data:') {
+    return src;
+  }
+
+  if (protocol === 'file:') {
+    return href.startsWith('file:///') ? href : href.replace(/^file:\/\//, 'file:///');
+  }
+
+  if (!protocol || path.isAbsolute(href) || path.win32.isAbsolute(href)) {
+    let resolved = path.resolve(basePath, href)
+      .replace(/\\/g, '/')
+      .replace(/#/g, '%23');
+    if (resolved.startsWith('//')) {
+      return 'file:' + resolved;       // UNC path
+    } else if (resolved.startsWith('/')) {
+      return 'file://' + resolved;     // POSIX absolute
+    } else {
+      return 'file:///' + resolved;    // Windows absolute (e.g. C:/...)
+    }
+  }
+
+  return src;
+}
+
+/**
+ * Rewrite <img src="…"> attributes in rendered HTML to absolute file:// URLs.
+ * Catches both markdown-rendered <img> tags and raw <img> tags from html_block.
  */
 function resolveImagePaths(html: string, basePath: string): string {
   return html.replace(
-    /(<img[^>]+src=["'])(?!http|data:|file:)([^"']+)(["'])/gi,
-    (_match, prefix, src, suffix) => {
-      const absolutePath = path.resolve(basePath, src);
-      return `${prefix}file://${absolutePath}${suffix}`;
-    }
+    /(<img[^>]+src=)(["'])([^"']+)\2/gi,
+    (_match, prefix, quote, src) => `${prefix}${quote}${toFileUrl(src, basePath)}${quote}`
   );
 }
 

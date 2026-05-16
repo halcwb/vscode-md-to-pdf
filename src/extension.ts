@@ -9,6 +9,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
+import * as crypto from 'crypto';
 
 import { PDF_STYLES } from './styles';
 import { getBrowser, closeBrowser } from './browser';
@@ -48,19 +49,32 @@ function getConfig(): vscode.WorkspaceConfiguration {
 // ============================================
 
 /**
- * Convert HTML content to PDF file
+ * Convert HTML content to PDF file.
+ *
+ * The HTML is written to a temporary file inside basePath and loaded via
+ * page.goto('file://…') rather than page.setContent(). This is required so that
+ * the document's origin is file:// — otherwise Chromium blocks <img src="file://…">
+ * loads from the about:blank origin that setContent produces, and images end up
+ * rendered as broken links in the PDF.
  */
 async function convertHtmlToPdf(
   htmlContent: string,
   outputPath: string,
   format: PageFormat,
-  margins: PdfMargins
+  margins: PdfMargins,
+  basePath: string
 ): Promise<void> {
+  const tmpHtmlPath = path.join(
+    basePath,
+    `.md-to-pdf-${crypto.randomBytes(6).toString('hex')}.html`
+  );
+  fs.writeFileSync(tmpHtmlPath, htmlContent, 'utf-8');
+
   const browser = await getBrowser();
   const page = await browser.newPage();
 
   try {
-    await page.setContent(htmlContent, {
+    await page.goto(vscode.Uri.file(tmpHtmlPath).toString(), {
       waitUntil: 'networkidle0',
       timeout: 30000,
     });
@@ -75,6 +89,11 @@ async function convertHtmlToPdf(
     });
   } finally {
     await page.close();
+    try {
+      fs.unlinkSync(tmpHtmlPath);
+    } catch {
+      // best-effort cleanup
+    }
   }
 }
 
@@ -151,7 +170,7 @@ async function convertMarkdownToPdf(uri?: vscode.Uri): Promise<void> {
         progress.report({ increment: 30, message: 'Creating PDF...' });
 
         // Generate PDF
-        await convertHtmlToPdf(htmlContent, pdfPath, format, margins);
+        await convertHtmlToPdf(htmlContent, pdfPath, format, margins, basePath);
 
         progress.report({ increment: 20, message: 'Done!' });
 
