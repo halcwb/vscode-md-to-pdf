@@ -56,7 +56,7 @@ export function getMarkdownParser(): MarkdownIt {
 
   const MarkdownIt = require('markdown-it');
 
-  mdInstance = new MarkdownIt({
+  const md: MarkdownIt = new MarkdownIt({
     html: true,
     linkify: true,
     typographer: true,
@@ -70,14 +70,15 @@ export function getMarkdownParser(): MarkdownIt {
         } catch (__) { }
       }
 
-      return '<pre class="hljs"><code>' + mdInstance!.utils.escapeHtml(str) + '</code></pre>';
+      return '<pre class="hljs"><code>' + md.utils.escapeHtml(str) + '</code></pre>';
     }
   });
 
   // Add task list support
-  addTaskListPlugin(mdInstance);
+  addTaskListPlugin(md);
 
-  return mdInstance;
+  mdInstance = md;
+  return md;
 }
 
 /**
