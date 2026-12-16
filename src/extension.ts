@@ -9,36 +9,22 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
-import * as crypto from 'crypto';
 
 import { PDF_STYLES } from './styles';
-import { getBrowser, closeBrowser } from './browser';
+import { closeBrowser } from './browser';
 import { renderMarkdownToHtml } from './markdown';
 import { PdfViewerProvider } from './pdfViewer';
-
-// ============================================
-// Types
-// ============================================
-
-interface PdfMargins {
-  top: string;
-  right: string;
-  bottom: string;
-  left: string;
-}
-
-type PageFormat = 'A4' | 'Letter' | 'Legal' | 'A3' | 'A5';
+import {
+  convertHtmlToPdf,
+  resolvePdfPath,
+  DEFAULT_MARGINS,
+  PageFormat,
+  PdfMargins,
+} from './pdf';
 
 // ============================================
 // Configuration
 // ============================================
-
-const DEFAULT_MARGINS: PdfMargins = {
-  top: '15mm',
-  right: '15mm',
-  bottom: '15mm',
-  left: '15mm',
-};
 
 function getConfig(): vscode.WorkspaceConfiguration {
   return vscode.workspace.getConfiguration('md-to-pdf');
@@ -47,55 +33,6 @@ function getConfig(): vscode.WorkspaceConfiguration {
 // ============================================
 // PDF Conversion
 // ============================================
-
-/**
- * Convert HTML content to PDF file.
- *
- * The HTML is written to a temporary file inside basePath and loaded via
- * page.goto('file://…') rather than page.setContent(). This is required so that
- * the document's origin is file:// — otherwise Chromium blocks <img src="file://…">
- * loads from the about:blank origin that setContent produces, and images end up
- * rendered as broken links in the PDF.
- */
-async function convertHtmlToPdf(
-  htmlContent: string,
-  outputPath: string,
-  format: PageFormat,
-  margins: PdfMargins,
-  basePath: string
-): Promise<void> {
-  const tmpHtmlPath = path.join(
-    basePath,
-    `.md-to-pdf-${crypto.randomBytes(6).toString('hex')}.html`
-  );
-  fs.writeFileSync(tmpHtmlPath, htmlContent, 'utf-8');
-
-  const browser = await getBrowser();
-  const page = await browser.newPage();
-
-  try {
-    await page.goto(vscode.Uri.file(tmpHtmlPath).toString(), {
-      waitUntil: 'networkidle0',
-      timeout: 30000,
-    });
-
-    await page.pdf({
-      path: outputPath,
-      format,
-      margin: margins,
-      printBackground: true,
-      displayHeaderFooter: false,
-      preferCSSPageSize: true,
-    });
-  } finally {
-    await page.close();
-    try {
-      fs.unlinkSync(tmpHtmlPath);
-    } catch {
-      // best-effort cleanup
-    }
-  }
-}
 
 /**
  * Main conversion command handler
@@ -129,18 +66,10 @@ async function convertMarkdownToPdf(uri?: vscode.Uri): Promise<void> {
   const viewer = config.get<string>('viewer', 'system');
 
   // Prepare paths
-  let pdfPath = filePath.replace(/\.md$/i, '.pdf');
-
-  // Handle file existence logic
-  if (fs.existsSync(pdfPath) && onFileExists === 'newFile') {
-    let counter = 1;
-    const dir = path.dirname(pdfPath);
-    const name = path.basename(pdfPath, '.pdf');
-    while (fs.existsSync(pdfPath)) {
-      pdfPath = path.join(dir, `${name}-${counter}.pdf`);
-      counter++;
-    }
-  }
+  const pdfPath = resolvePdfPath(
+    filePath.replace(/\.md$/i, '.pdf'),
+    onFileExists === 'newFile'
+  );
 
   const fileName = path.basename(filePath);
   const basePath = path.dirname(filePath);

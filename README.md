@@ -39,6 +39,34 @@ Click the **PDF** button in the status bar when a Markdown file is open.
 ### Method 4: Keyboard Shortcut
 Press `Cmd+Alt+P` (Mac) or `Ctrl+Alt+P` (Windows/Linux) while editing a Markdown file.
 
+## 💻 Command Line
+
+The same converter is available outside VS Code as `md-to-pdf-blazing`. It uses the same renderer, styles and browser lookup as the extension.
+
+```bash
+npm install
+npm run build        # builds out/extension.js and out/cli.js
+npm link             # optional: puts md-to-pdf-blazing on your PATH
+```
+
+`out/cli.js` is a single bundled file, so it also runs on its own with `node out/cli.js`.
+
+```bash
+md-to-pdf-blazing notes.md                      # writes notes.pdf next to notes.md
+md-to-pdf-blazing -o pdf docs/*.md              # writes every PDF into ./pdf
+md-to-pdf-blazing -f Letter -m "10mm 20mm" a.md # Letter, 10mm top/bottom, 20mm left/right
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `-o, --out-dir <dir>` | next to each file | Folder for the PDFs, created if missing |
+| `-f, --format <format>` | `A4` | `A4`, `Letter`, `Legal`, `A3` or `A5` |
+| `-m, --margin <css>` | `15mm` | CSS margin shorthand with 1 to 4 values |
+| `-n, --new-file` | off | Keep an existing PDF and write `name-1.pdf`, … instead |
+| `-s, --strict` | off | Fail when an image cannot be loaded |
+
+Relative image paths are resolved against each Markdown file's folder. Images that fail to load are listed as warnings. Exit code is `0` on success, `1` when a file failed (or an image, with `--strict`), and `2` for invalid options.
+
 ## ⚙️ Settings
 
 | Setting | Default | Description |

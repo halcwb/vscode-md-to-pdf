@@ -41,6 +41,9 @@
     "onLanguage:markdown"
   ],
   "main": "./out/extension.js",
+  "bin": {
+    "md-to-pdf-blazing": "./out/cli.js"
+  },
   "contributes": {
     "commands": [
       {
@@ -179,7 +182,9 @@
   "scripts": {
     "vscode:prepublish": "npm run copy-pdfjs && npm run build",
     "copy-pdfjs": "mkdir -p out/pdfjs && cp node_modules/pdfjs-dist/build/pdf.min.mjs out/pdfjs/ && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs out/pdfjs/",
-    "build": "esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --minify",
+    "build": "npm run build:extension && npm run build:cli",
+    "build:extension": "esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --minify",
+    "build:cli": "esbuild src/cli.ts --bundle --outfile=out/cli.js --format=cjs --platform=node --minify",
     "watch": "esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --watch",
     "compile": "tsc -p ./",
     "lint": "eslint src --ext ts",
